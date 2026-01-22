@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Análisis de Sentimientos</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 900px;
+            width: 100%;
+            padding: 40px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        h1 {
+            color: #333;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            color: #666;
+            font-size: 1.1em;
+        }
+
+        .input-section {
+            margin-bottom: 30px;
+        }
+
+        label {
+            display: block;
+            color: #333;
+            font-weight: 600;
+            margin-bottom: 10px;
+            font-size: 1.1em;
+        }
+
+        textarea {
+            width: 100%;
+            height: 150px;
+            padding: 15px;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            font-size: 1em;
+            font-family: inherit;
+            resize: vertical;
+            transition: border-color 0.3s;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        button {
+            padding: 12px 30px;
+            font-size: 1em;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+
+        .analyze-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            flex: 1;
+        }
+
+        .analyze-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .analyze-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .clear-btn {
+            background: #f0f0f0;
+            color: #333;
+        }
+
+        .clear-btn:hover {
+            background: #e0e0e0;
+        }
+
+        .loading {
+            text-align: center;
+            color: #667eea;
+            font-weight: 600;
+            display: none;
+            margin: 20px 0;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 10px;
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        .results-section {
+            margin-top: 30px;
+        }
+
+        .results-title {
+            color: #333;
+            font-size: 1.3em;
+            font-weight: 600;
+            margin-bottom: 20px;
+        }
+
+        .paragraph-result {
+            background: #f9f9f9;
+            border-left: 5px solid #ddd;
+            padding: 20px;
+            margin-bottom: 15px;
+            border-radius: 8px;
+            transition: all 0.3s;
+        }
+
+        .paragraph-result:hover {
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .paragraph-result.positive {
+            border-left-color: #4caf50;
+            background: linear-gradient(to right, rgba(76, 175, 80, 0.1), transparent);
+        }
+
+        .paragraph-result.negative {
+            border-left-color: #f44336;
+            background: linear-gradient(to right, rgba(244, 67, 54, 0.1), transparent);
+        }
+
+        .paragraph-result.neutral {
+            border-left-color: #ff9800;
+            background: linear-gradient(to right, rgba(255, 152, 0, 0.1), transparent);
+        }
+
+        .result-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .sentiment-icon {
+            font-size: 2em;
+            margin-right: 15px;
+        }
+
+        .sentiment-info {
+            flex: 1;
+        }
+
+        .sentiment-label {
+            font-weight: 700;
+            font-size: 1.1em;
+            margin-bottom: 5px;
+        }
+
+        .positive .sentiment-label {
+            color: #4caf50;
+        }
+
+        .negative .sentiment-label {
+            color: #f44336;
+        }
+
+        .neutral .sentiment-label {
+            color: #ff9800;
+        }
+
+        .confidence {
+            font-size: 0.9em;
+            color: #999;
+        }
+
+        .confidence-bar {
+            width: 100%;
+            height: 6px;
+            background: #e0e0e0;
+            border-radius: 3px;
+            overflow: hidden;
+            margin-top: 8px;
+        }
+
+        .confidence-fill {
+            height: 100%;
+            border-radius: 3px;
+            transition: width 0.3s;
+        }
+
+        .positive .confidence-fill {
+            background: #4caf50;
+        }
+
+        .negative .confidence-fill {
+            background: #f44336;
+        }
+
+        .neutral .confidence-fill {
+            background: #ff9800;
+        }
+
+        .paragraph-text {
+            color: #666;
+            font-size: 0.95em;
+            line-height: 1.6;
+            margin-top: 10px;
+            font-style: italic;
+            max-height: 3em;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .summary-section {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            display: none;
+        }
+
+        .summary-section.visible {
+            display: block;
+        }
+
+        .summary-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-top: 10px;
+        }
+
+        .stat-box {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .stat-number {
+            font-size: 1.8em;
+            font-weight: 700;
+        }
+
+        .stat-label {
+            font-size: 0.9em;
+            opacity: 0.9;
+            margin-top: 5px;
+        }
+
+        .error-message {
+            background: #ffebee;
+            color: #c62828;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+            display: none;
+        }
+
+        .error-message.visible {
+            display: block;
+        }
+
+        @media (max-width: 600px) {
+            .container {
+                padding: 20px;
+            }
+
+            h1 {
+                font-size: 1.8em;
+            }
+
+            .button-group {
+                flex-direction: column;
+            }
+
+            button {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <header>
+            <h1>🎯 Análisis de Sentimientos</h1>
+            <p class="subtitle">Detecta si tu texto es positivo o negativo en tiempo real</p>
+        </header>
+
+        <div class="input-section">
+            <label for="textInput">Ingresa tu texto aquí:</label>
+            <textarea id="textInput"
+                placeholder="Escribe uno o varios párrafos. Puedes separar párrafos con líneas en blanco..."></textarea>
+            <div class="button-group">
+                <button class="analyze-btn" id="analyzeBtn">Analizar Sentimiento</button>
+                <button class="clear-btn" id="clearBtn">Limpiar</button>
+            </div>
+        </div>
+
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <span>Analizando tu texto...</span>
+        </div>
+
+        <div class="error-message" id="errorMessage"></div>
+
+        <div id="resultsContainer" style="display: none;">
+            <div class="summary-section" id="summarySection">
+                <div style="font-size: 1.1em; font-weight: 600; margin-bottom: 10px;">📊 Resumen General</div>
+                <div class="summary-stats">
+                    <div class="stat-box">
+                        <div class="stat-number" id="totalCount">0</div>
+                        <div class="stat-label">Párrafos</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-number" id="positiveCount">0</div>
+                        <div class="stat-label">Positivos 😊</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-number" id="negativeCount">0</div>
+                        <div class="stat-label">Negativos 😢</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-number" id="neutralCount">0</div>
+                        <div class="stat-label">Neutrales 😐</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="results-title">📋 Análisis por Párrafo</div>
+            <div id="resultsList"></div>
+        </div>
+    </div>
+
+    <script type="module">
+        // Importar pipeline de Transformers.js
+        import { pipeline } from 'https://cdn.jsdelivr.net/npm/@xenova/transformers@2.12.0';
+
+        const textInput = document.getElementById('textInput');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const loading = document.getElementById('loading');
+        const resultsContainer = document.getElementById('resultsContainer');
+        const resultsList = document.getElementById('resultsList');
+        const summarySection = document.getElementById('summarySection');
+        const errorMessage = document.getElementById('errorMessage');
+
+        // Iconos según sentimiento
+        const sentimentIcons = {
+            POSITIVE: '😊',
+            NEGATIVE: '😢',
+            NEUTRAL: '😐'
+        };
+
+        const sentimentLabels = {
+            POSITIVE: 'Positivo',
+            NEGATIVE: 'Negativo',
+            NEUTRAL: 'Neutral'
+        };
+
+        let classifier = null;
+        let modelLoading = false;
+
+        // Cargar el modelo de análisis de sentimientos
+        async function loadModel() {
+            if (classifier) return;
+            if (modelLoading) return;
+
+            modelLoading = true;
+            try {
+                classifier = await pipeline('sentiment-analysis', 'Xenova/distilbert-base-multilingual-uncased-sentiment');
+                console.log('Modelo de IA cargado exitosamente');
+            } catch (error) {
+                console.error('Error al cargar el modelo:', error);
+                showError('Error al cargar el modelo de IA. Por favor, recarga la página.');
+                modelLoading = false;
+            }
+        }
+
+        // Inicializar modelo al hacer clic en analizar
+        async function analyzeSentiment() {
+            const text = textInput.value.trim();
+
+            if (!text) {
+                showError('Por favor ingresa algo de texto');
+                return;
+            }
+
+            // Si el modelo no está cargado, cargarlo
+            if (!classifier) {
+                loading.style.display = 'block';
+                loading.innerHTML = '<div class="spinner"></div><span>Cargando modelo de IA por primera vez...</span>';
+                resultsContainer.style.display = 'none';
+                errorMessage.classList.remove('visible');
+
+                await loadModel();
+
+                if (!classifier) {
+                    loading.style.display = 'none';
+                    return;
+                }
+            }
+
+            // Mostrar carga
+            loading.style.display = 'block';
+            loading.innerHTML = '<div class="spinner"></div><span>Analizando tu texto...</span>';
+            resultsContainer.style.display = 'none';
+            errorMessage.classList.remove('visible');
+
+            try {
+                // Separar por párrafos (líneas en blanco)
+                const paragraphs = text
+                    .split(/\n\n+/)
+                    .map(p => p.trim())
+                    .filter(p => p.length > 0);
+
+                if (paragraphs.length === 0) {
+                    showError('No hay párrafos válidos para analizar');
+                    loading.style.display = 'none';
+                    return;
+                }
+
+                const results = [];
+                let positiveCount = 0;
+                let negativeCount = 0;
+                let neutralCount = 0;
+
+                // Analizar cada párrafo
+                for (const paragraph of paragraphs) {
+                    // Limitar a 512 caracteres por limitación del modelo
+                    const truncatedParagraph = paragraph.substring(0, 512);
+
+                    try {
+                        const result = await classifier(truncatedParagraph);
+
+                        // El modelo devuelve etiquetas como "1 star", "2 stars", etc.
+                        const label = result[0].label.toLowerCase();
+                        const score = result[0].score;
+
+                        // Mapear resultados a sentimientos
+                        let sentimentType = 'NEUTRAL';
+
+                        if (label.includes('5') || label.includes('4')) {
+                            sentimentType = 'POSITIVE';
+                            positiveCount++;
+                        } else if (label.includes('1') || label.includes('2')) {
+                            sentimentType = 'NEGATIVE';
+                            negativeCount++;
+                        } else {
+                            neutralCount++;
+                        }
+
+                        results.push({
+                            text: paragraph,
+                            sentiment: sentimentType,
+                            confidence: Math.round(score * 100)
+                        });
+                    } catch (err) {
+                        console.error('Error analizando párrafo:', err);
+                        // Continuar con los otros párrafos
+                    }
+                }
+
+                if (results.length === 0) {
+                    showError('No se pudo analizar el texto. Intenta de nuevo.');
+                    loading.style.display = 'none';
+                    return;
+                }
+
+                // Mostrar resultados
+                displayResults(results, positiveCount, negativeCount, neutralCount);
+
+            } catch (error) {
+                console.error('Error en análisis:', error);
+                showError('Error durante el análisis. Intenta de nuevo.');
+            } finally {
+                loading.style.display = 'none';
+            }
+        }
+
+        function displayResults(results, positiveCount, negativeCount, neutralCount) {
+            // Limpiar resultados anteriores
+            resultsList.innerHTML = '';
+
+            // Mostrar resumen
+            document.getElementById('totalCount').textContent = results.length;
+            document.getElementById('positiveCount').textContent = positiveCount;
+            document.getElementById('negativeCount').textContent = negativeCount;
+            document.getElementById('neutralCount').textContent = neutralCount;
+            summarySection.classList.add('visible');
+
+            // Mostrar cada resultado
+            results.forEach((result, index) => {
+                const div = document.createElement('div');
+                const sentimentClass = result.sentiment.toLowerCase();
+                const icon = sentimentIcons[result.sentiment];
+                const label = sentimentLabels[result.sentiment];
+
+                div.className = `paragraph-result ${sentimentClass}`;
+                div.innerHTML = `
+                    <div class="result-header">
+                        <div class="sentiment-icon">${icon}</div>
+                        <div class="sentiment-info">
+                            <div class="sentiment-label">${label}</div>
+                            <div class="confidence">Confianza: ${result.confidence}%</div>
+                            <div class="confidence-bar">
+                                <div class="confidence-fill" style="width: ${result.confidence}%"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="paragraph-text">${escapeHtml(result.text)}</div>
+                `;
+
+                resultsList.appendChild(div);
+            });
+
+            resultsContainer.style.display = 'block';
+        }
+
+        function showError(message) {
+            errorMessage.textContent = message;
+            errorMessage.classList.add('visible');
+        }
+
+        function escapeHtml(text) {
+            const map = {
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#039;'
+            };
+            return text.replace(/[&<>"']/g, m => map[m]);
+        }
+
+        // Event listeners
+        analyzeBtn.addEventListener('click', analyzeSentiment);
+        textInput.addEventListener('keydown', (e) => {
+            if (e.ctrlKey && e.key === 'Enter') {
+                analyzeSentiment();
+            }
+        });
+
+        clearBtn.addEventListener('click', () => {
+            textInput.value = '';
+            resultsContainer.style.display = 'none';
+            summarySection.classList.remove('visible');
+            errorMessage.classList.remove('visible');
+            textInput.focus();
+        });
+    </script>
+</body>
+
+</html>
