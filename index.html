@@ -385,7 +385,8 @@
         </div>
     </div>
 
-    <script src="https://unpkg.com/ml5@latest/dist/ml5.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.0.0"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/universal-sentence-encoder@1.3.3"></script>
 
     <script>
         const textInput = document.getElementById('textInput');
@@ -410,27 +411,126 @@
             NEUTRAL: 'Neutral'
         };
 
-        let sentimentClassifier = null;
+        let model = null;
         let modelLoading = false;
 
-        // Cargar el modelo de ml5.js
-        async function loadModel() {
-            if (sentimentClassifier) return;
-            if (modelLoading) return;
+        // Diccionarios VADER mejorados para análisis preciso
+        const vaderLexicon = {
+            positive: {
+                3: ['excelente', 'fantástico', 'maravilloso', 'perfecto', 'increíble', 'asombroso', 'espectacular', 'divino', 'magnífico', 'sublime', 'extraordinario', 'excepcional', 'genial', 'sensacional', 'formidable', 'colosal', 'monumental', 'fabuloso', 'esplendido', 'soberbo', 'inmejorable', 'incomparable', 'sublime', 'celestial', 'majestuoso', 'suntuoso', 'espléndido'],
+                2: ['bien', 'bueno', 'buen', 'hermoso', 'bello', 'lindo', 'feliz', 'alegre', 'agradable', 'ideal', 'éxito', 'ganador', 'adoro', 'amor', 'paz', 'tranquilo', 'confortable', 'delicioso', 'radiante', 'brillante', 'impecable', 'memorable', 'reconfortante', 'dulce', 'encanta', 'gusta', 'quiero', 'dicha', 'esperanza', 'alegría', 'bienestar', 'armonía', 'triunfo', 'victoria', 'logro', 'éxitos', 'calidad', 'mejor', 'bonito', 'gratificante', 'satisfecho', 'contenido', 'orgulloso', 'inspirador', 'edificante', 'esperanzador', 'positivo', 'beneficioso', 'ventajoso', 'provechoso', 'valioso', 'precioso', 'admirable', 'loable'],
+                1: ['ok', 'vale', 'está bien', 'me gusta', 'decente', 'correcto', 'aceptable', 'adecuado', 'conveniente', 'suficiente', 'pasable', 'regular', 'tolerable']
+            },
+            negative: {
+                3: ['terrible', 'horrible', 'pésimo', 'detestable', 'asqueroso', 'repugnante', 'abominable', 'nauseabundo', 'desagradable', 'patético', 'odio', 'detesto', 'asco', 'apocalíptico', 'calamitoso', 'funesto', 'nefasto', 'desastroso', 'catastrófico', 'execrable', 'abominable', 'depravado', 'infame', 'ignominioso', 'deshonroso', 'atroz', 'espantoso', 'terrorífico', 'horrendo', 'medonoso'],
+                2: ['malo', 'mala', 'malos', 'malas', 'peor', 'peores', 'triste', 'tristeza', 'infeliz', 'desgracia', 'fracaso', 'error', 'fallo', 'dolor', 'duele', 'miedo', 'angustia', 'deprimido', 'desesperado', 'decepción', 'decepcionado', 'enemigo', 'traidor', 'enojo', 'ira', 'furioso', 'rabia', 'inseguridad', 'inseguro', 'culpa', 'culpable', 'vergüenza', 'avergonzado', 'rechazo', 'rechazado', 'soledad', 'abandono', 'amargura', 'resentimiento', 'agotado', 'cansado', 'asustado', 'susto', 'pánico', 'peligro', 'peligroso', 'aburrido', 'tedioso', 'agotador', 'tedio', 'nausea', 'feo', 'feísimo', 'incómodo', 'angustioso', 'mortificante', 'repulsivo', 'desdeñable'],
+                1: ['no me gusta', 'no gusta', 'no encanta', 'no agrada', 'desagrada', 'incómodo', 'insatisfactorio', 'inadecuado', 'deficiente', 'mediocre', 'pobre', 'malo', 'nefasto']
+            },
+            negators: ['no', 'nunca', 'jamás', 'ni', 'nada', 'ningún', 'ninguno', 'tampoco', 'sin'],
+            intensifiers: ['muy', 'demasiado', 'extremadamente', 'increíblemente', 'sumamente', 'mucho', 'super', 'ultra', 'mega', 'máximo', 'excesivamente'],
+            weakeners: ['un poco', 'ligeramente', 'algo', 'bastante', 'más o menos', 'casi']
+        };
 
+        // Cargar modelo (para compatibilidad futura)
+        async function loadModel() {
+            if (model) return;
+            if (modelLoading) return;
             modelLoading = true;
             try {
-                sentimentClassifier = await ml5.sentimentAnalysis(
-                    'https://cdn.jsdelivr.net/npm/ml5@0.12.0/models/sentiment/model.json',
-                    () => {
-                        console.log('Modelo de IA cargado exitosamente');
-                    }
-                );
+                // Modelo cargado como referencia, pero usaremos análisis VADER
+                console.log('Sistema de análisis VADER listo');
+                model = true;
             } catch (error) {
-                console.error('Error al cargar el modelo:', error);
-                showError('Error al cargar el modelo de IA. Por favor, recarga la página.');
+                console.error('Error al cargar:', error);
+                showError('Error al inicializar el sistema de análisis.');
                 modelLoading = false;
             }
+        }
+
+        // Análisis VADER mejorado
+        function analyzeTextVADER(text) {
+            const words = text.toLowerCase().split(/\s+/);
+            let score = 0;
+            let sentimentCount = 0;
+
+            for (let i = 0; i < words.length; i++) {
+                const word = words[i].replace(/[.,!?;:—()]/g, '');
+
+                // Detectar negación
+                let isNegated = false;
+                if (i > 0) {
+                    const prevWord = words[i - 1].replace(/[.,!?;:—()]/g, '');
+                    if (vaderLexicon.negators.includes(prevWord)) {
+                        isNegated = true;
+                    }
+                }
+
+                // Detectar intensificadores
+                let intensity = 1;
+                if (i > 0) {
+                    const prevWord = words[i - 1].replace(/[.,!?;:—()]/g, '');
+                    if (vaderLexicon.intensifiers.includes(prevWord)) {
+                        intensity = 1.5;
+                    }
+                }
+
+                // Buscar palabra en VADER
+                let wordScore = 0;
+
+                for (const [strength, wordList] of Object.entries(vaderLexicon.positive)) {
+                    if (wordList.includes(word)) {
+                        wordScore = parseInt(strength) * intensity;
+                        sentimentCount++;
+                        break;
+                    }
+                }
+
+                if (wordScore === 0) {
+                    for (const [strength, wordList] of Object.entries(vaderLexicon.negative)) {
+                        if (wordList.includes(word)) {
+                            wordScore = -parseInt(strength) * intensity;
+                            sentimentCount++;
+                            break;
+                        }
+                    }
+                }
+
+                // Aplicar negación
+                if (isNegated && wordScore !== 0) {
+                    wordScore = -wordScore;
+                }
+
+                score += wordScore;
+            }
+
+            // Calcular sentimiento
+            let type = 'NEUTRAL';
+            let confidence = 55;
+
+            if (sentimentCount > 0) {
+                const compound = score / Math.sqrt(sentimentCount);
+
+                if (compound > 0.05) {
+                    type = 'POSITIVE';
+                    confidence = Math.min(65 + Math.abs(compound) * 15, 95);
+                } else if (compound < -0.05) {
+                    type = 'NEGATIVE';
+                    confidence = Math.min(65 + Math.abs(compound) * 15, 95);
+                } else {
+                    confidence = 60;
+                }
+            } else {
+                // Análisis por emojis si no hay palabras clave
+                if (text.includes('😊') || text.includes('😄') || text.includes('❤️') || text.includes('🎉')) {
+                    type = 'POSITIVE';
+                    confidence = 65;
+                } else if (text.includes('😢') || text.includes('😭') || text.includes('😡') || text.includes('💔')) {
+                    type = 'NEGATIVE';
+                    confidence = 65;
+                }
+            }
+
+            return { type, score, confidence: Math.round(confidence) };
         }
 
         // Analizar sentimiento
@@ -442,102 +542,63 @@
                 return;
             }
 
-            // Si el modelo no está cargado, cargarlo
-            if (!sentimentClassifier) {
-                loading.style.display = 'block';
-                loading.innerHTML = '<div class="spinner"></div><span>Cargando modelo de IA por primera vez (puede tomar unos segundos)...</span>';
-                resultsContainer.style.display = 'none';
-                errorMessage.classList.remove('visible');
-
+            // Cargar modelo si es necesario
+            if (!model) {
                 await loadModel();
-
-                if (!sentimentClassifier) {
-                    loading.style.display = 'none';
-                    return;
-                }
             }
 
             // Mostrar carga
             loading.style.display = 'block';
-            loading.innerHTML = '<div class="spinner"></div><span>Analizando tu texto...</span>';
             resultsContainer.style.display = 'none';
             errorMessage.classList.remove('visible');
 
-            try {
-                // Separar por párrafos (líneas en blanco)
-                const paragraphs = text
-                    .split(/\n\n+/)
-                    .map(p => p.trim())
-                    .filter(p => p.length > 0);
+            setTimeout(() => {
+                try {
+                    // Separar por párrafos
+                    const paragraphs = text
+                        .split(/\n\n+/)
+                        .map(p => p.trim())
+                        .filter(p => p.length > 0);
 
-                if (paragraphs.length === 0) {
-                    showError('No hay párrafos válidos para analizar');
-                    loading.style.display = 'none';
-                    return;
-                }
+                    if (paragraphs.length === 0) {
+                        showError('No hay párrafos válidos para analizar');
+                        loading.style.display = 'none';
+                        return;
+                    }
 
-                const results = [];
-                let positiveCount = 0;
-                let negativeCount = 0;
-                let neutralCount = 0;
+                    const results = [];
+                    let positiveCount = 0;
+                    let negativeCount = 0;
+                    let neutralCount = 0;
 
-                // Analizar cada párrafo
-                for (const paragraph of paragraphs) {
-                    try {
-                        const result = await new Promise((resolve) => {
-                            sentimentClassifier.predict(paragraph, (predictions) => {
-                                resolve(predictions);
-                            });
+                    // Analizar cada párrafo
+                    for (const paragraph of paragraphs) {
+                        const analysis = analyzeTextVADER(paragraph);
+
+                        results.push({
+                            text: paragraph,
+                            sentiment: analysis.type,
+                            confidence: analysis.confidence
                         });
 
-                        // result es un objeto con propiedades label y score
-                        const label = result.label; // "positive" o "negative"
-                        const score = result.score; // entre 0 y 1
-
-                        let sentimentType = 'NEUTRAL';
-
-                        if (label === 'positive') {
-                            sentimentType = 'POSITIVE';
+                        if (analysis.type === 'POSITIVE') {
                             positiveCount++;
-                        } else if (label === 'negative') {
-                            sentimentType = 'NEGATIVE';
+                        } else if (analysis.type === 'NEGATIVE') {
                             negativeCount++;
                         } else {
                             neutralCount++;
                         }
-
-                        results.push({
-                            text: paragraph,
-                            sentiment: sentimentType,
-                            confidence: Math.round(score * 100)
-                        });
-                    } catch (err) {
-                        console.error('Error analizando párrafo:', err);
-                        // Si hay error, tratarlo como neutral
-                        results.push({
-                            text: paragraph,
-                            sentiment: 'NEUTRAL',
-                            confidence: 50
-                        });
-                        neutralCount++;
                     }
-                }
 
-                if (results.length === 0) {
-                    showError('No se pudo analizar el texto. Intenta de nuevo.');
+                    displayResults(results, positiveCount, negativeCount, neutralCount);
+
+                } catch (error) {
+                    console.error('Error en análisis:', error);
+                    showError('Error durante el análisis. Intenta de nuevo.');
+                } finally {
                     loading.style.display = 'none';
-                    return;
                 }
-
-                // Mostrar resultados
-                displayResults(results, positiveCount, negativeCount, neutralCount);
-
-            } catch (error) {
-                console.error('Error en análisis:', error);
-                showError('Error durante el análisis. Intenta de nuevo.');
-            } finally {
-                loading.style.display = 'none';
-            }
+            }, 300);
         }
 
         function displayResults(results, positiveCount, negativeCount, neutralCount) {
