@@ -385,10 +385,9 @@
         </div>
     </div>
 
-    <script type="module">
-        // Importar pipeline de Transformers.js
-        import { pipeline } from 'https://cdn.jsdelivr.net/npm/@xenova/transformers@2.12.0';
+    <script src="https://unpkg.com/ml5@latest/dist/ml5.min.js"></script>
 
+    <script>
         const textInput = document.getElementById('textInput');
         const analyzeBtn = document.getElementById('analyzeBtn');
         const clearBtn = document.getElementById('clearBtn');
@@ -411,18 +410,22 @@
             NEUTRAL: 'Neutral'
         };
 
-        let classifier = null;
+        let sentimentClassifier = null;
         let modelLoading = false;
 
-        // Cargar el modelo de análisis de sentimientos
+        // Cargar el modelo de ml5.js
         async function loadModel() {
-            if (classifier) return;
+            if (sentimentClassifier) return;
             if (modelLoading) return;
 
             modelLoading = true;
             try {
-                classifier = await pipeline('sentiment-analysis', 'Xenova/distilbert-base-multilingual-uncased-sentiment');
-                console.log('Modelo de IA cargado exitosamente');
+                sentimentClassifier = await ml5.sentimentAnalysis(
+                    'https://cdn.jsdelivr.net/npm/ml5@0.12.0/models/sentiment/model.json',
+                    () => {
+                        console.log('Modelo de IA cargado exitosamente');
+                    }
+                );
             } catch (error) {
                 console.error('Error al cargar el modelo:', error);
                 showError('Error al cargar el modelo de IA. Por favor, recarga la página.');
@@ -430,7 +433,7 @@
             }
         }
 
-        // Inicializar modelo al hacer clic en analizar
+        // Analizar sentimiento
         async function analyzeSentiment() {
             const text = textInput.value.trim();
 
@@ -440,15 +443,15 @@
             }
 
             // Si el modelo no está cargado, cargarlo
-            if (!classifier) {
+            if (!sentimentClassifier) {
                 loading.style.display = 'block';
-                loading.innerHTML = '<div class="spinner"></div><span>Cargando modelo de IA por primera vez...</span>';
+                loading.innerHTML = '<div class="spinner"></div><span>Cargando modelo de IA por primera vez (puede tomar unos segundos)...</span>';
                 resultsContainer.style.display = 'none';
                 errorMessage.classList.remove('visible');
 
                 await loadModel();
 
-                if (!classifier) {
+                if (!sentimentClassifier) {
                     loading.style.display = 'none';
                     return;
                 }
@@ -480,23 +483,23 @@
 
                 // Analizar cada párrafo
                 for (const paragraph of paragraphs) {
-                    // Limitar a 512 caracteres por limitación del modelo
-                    const truncatedParagraph = paragraph.substring(0, 512);
-
                     try {
-                        const result = await classifier(truncatedParagraph);
+                        const result = await new Promise((resolve) => {
+                            sentimentClassifier.predict(paragraph, (predictions) => {
+                                resolve(predictions);
+                            });
+                        });
 
-                        // El modelo devuelve etiquetas como "1 star", "2 stars", etc.
-                        const label = result[0].label.toLowerCase();
-                        const score = result[0].score;
+                        // result es un objeto con propiedades label y score
+                        const label = result.label; // "positive" o "negative"
+                        const score = result.score; // entre 0 y 1
 
-                        // Mapear resultados a sentimientos
                         let sentimentType = 'NEUTRAL';
 
-                        if (label.includes('5') || label.includes('4')) {
+                        if (label === 'positive') {
                             sentimentType = 'POSITIVE';
                             positiveCount++;
-                        } else if (label.includes('1') || label.includes('2')) {
+                        } else if (label === 'negative') {
                             sentimentType = 'NEGATIVE';
                             negativeCount++;
                         } else {
@@ -510,7 +513,13 @@
                         });
                     } catch (err) {
                         console.error('Error analizando párrafo:', err);
-                        // Continuar con los otros párrafos
+                        // Si hay error, tratarlo como neutral
+                        results.push({
+                            text: paragraph,
+                            sentiment: 'NEUTRAL',
+                            confidence: 50
+                        });
+                        neutralCount++;
                     }
                 }
 
